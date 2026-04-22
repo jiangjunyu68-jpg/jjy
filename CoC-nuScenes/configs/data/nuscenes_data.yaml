@@ -1,0 +1,34 @@
+# nuScenes dataset config (replaces PAIDataset)
+# Used via: override /data: nuscenes_data
+
+train_dataset:
+  _recursive_: false
+  _target_: nuscenes_dataset.NuScenesDataset
+  nuscenes_dir: ${oc.env:HOME}/workspace/nuScenes-mini
+  version: v1.0-mini
+  num_history_steps: 16
+  num_future_steps: 64
+  time_step: 0.1
+  num_frames: 4
+  camera_channels:
+    - CAM_FRONT_LEFT
+    - CAM_FRONT
+    - CAM_FRONT_RIGHT
+  vla_preprocess_args:
+    generation_mode: false
+
+val_dataset:
+  _recursive_: false
+  _target_: nuscenes_dataset.NuScenesDataset
+  nuscenes_dir: ${oc.env:HOME}/workspace/nuScenes-mini
+  version: v1.0-mini
+  num_history_steps: 16
+  num_future_steps: 64
+  time_step: 0.1
+  num_frames: 4
+  camera_channels:
+    - CAM_FRONT_LEFT
+    - CAM_FRONT
+    - CAM_FRONT_RIGHT
+  vla_preprocess_args:
+    generation_mode: true

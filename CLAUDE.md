@@ -1,234 +1,147 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+## 项目概览
 
-## Workspace Structure
+自动驾驶研究工作空间，核心项目：
 
-This workspace contains several related projects for autonomous driving research:
+| 目录 | 说明 |
+|------|------|
+| `alpasim/` | 模块化 AV 仿真平台（微服务、gRPC、Python） |
+| `alpamayo/` | Alpamayo 1 (R1) VLA 模型：推理 + SFT + RL 训练 |
+| `alpamayo1.5/` | Alpamayo 1.5 VLA 模型：仅推理，支持导航、VQA、可变相机数 |
+| `Alpamayo-1.5-10B/` | 预训练权重（safetensors），无源码 |
+| `nuScenes-mini/` | nuScenes v1.0-mini 数据集，无代码 |
+| `CoC-nuScenes/` | nuScenes → PAI CoC 数据集转换项目（工作中） |
+| `docs/` | 中文文档（架构、流水线、教程） |
 
-- **`alpasim/`** — Modular AV simulation platform (microservices, gRPC, Python). The main active codebase.
-- **`alpamayo/`** — Alpamayo 1 (R1) VLA driving policy model: inference code, SFT fine-tuning, and RL post-training.
-- **`alpamayo1.5/`** — Alpamayo 1.5 VLA model (inference only): adds RL post-training, navigation conditioning, VQA, and variable camera count support.
-- **`Alpamayo-1.5-10B/`** — Pre-trained model weights only (safetensors). No source code.
-- **`nuScenes-mini/`** — nuScenes v1.0-mini dataset (sensor data, CAN bus, maps). No code.
-- **`docs/`** — Chinese documentation for AlpaSim architecture, pipeline, and reproduction tutorials.
+## 文件查找约定
+
+**查找文件时先读 `INDEX.md`，根据索引定位文件路径，不要直接全局搜索。** `INDEX.md` 记录各模块的关键文件路径及简要说明。
+
+---
+
+## Alpamayo 论文方法摘要
+
+论文：*Alpamayo: Simulation-Augmented Generation, Annotation, and Benchmarking for Autonomous Driving* (v2, 2025.11)
+
+### 模型架构
+
+Cosmos-Reason1-10B（VLM backbone）+ 双头 action 输出：
+- **离散动作头**（In-context Imitation Learning）：将连续轨迹（6.4s × 10Hz = 64 waypoints）编码为离散 token，与视觉/文本 token 自回归拼接。强化 diffusion action expert 的监督信号。
+- **连续动作头**（Diffusion Action Expert）：基于 DiT 的 diffusion head，以 VLM 的 latent embedding 为条件，输出连续位姿序列。推理时用 `DPM++ 2M` karras（8 步），生成 512 条轨迹后选优。
+
+推理阶段融合：轨迹相似度 43% + 物理可行性（碰撞、出界）57%。
+
+### Chain-of-Causation (CoC) 标注流程
+
+5 步因果推理标注，仅依赖 2s history 观测，不泄漏未来信息：
+
+1. **策略选择** — 决定本窗口是否包含有意义的驾驶决策
+2. **关键帧选择** — 定位决策发生的时间范围
+3. **关键因果因素标注** — 从 history 中提取结构化因果因素（感知检测、ego 状态、场景背景）
+4. **驾驶决策推断** — 基于 history + future 确定纵向（减速/加速/保持/停车）和横向（保持车道/换道）决策
+5. **CoC trace 组合** — 拼接为自然语言推理链，格式：`{observation} -> {reasoning} -> {driving decision}`
+
+支持 5 种策略子集 + 混合策略。在 AIM（reasoning accuracy）指标上：LLM 蒸馏 > GPT-4o 两阶段 > 人工标注（受标注者疲劳影响）。
+
+### 训练流程
+
+- **SFT Stage 1**：冻结视觉编码器 + diffusion action expert，训练 LLM backbone（离散轨迹 token 预测 + CoC reasoning）
+- **SFT Stage 2**：冻结 Stage 1 权重，训练 diffusion action expert（连续轨迹回归）
+- **RL（GRPO）**：512 条轨迹 rollout → 二值评分 → 标准化优势 → GRPO 更新 backbone 与 action expert
+  - 奖励 = 0.41 × L2 轨迹 + 0.27 × 速度偏差 + 0.16 × 碰撞惩罚 + 0.16 × 舒适度（加速度/偏航/jerk）
+  - 300 步内收敛，5×H100 80GB
+
+### 评测
+
+CARLA Leaderboard 2.0 Town05 Short/Long routes。CoC 蒸馏 SFT + RL 后训练：Town05-Long DRPS 从 14.83→31.05（+109%）。
+
+---
 
 ## AlpaSim (`alpasim/`)
 
-### Build & Run Commands
+### 常用命令
 
 ```bash
-# Environment setup (must be sourced, not executed)
-source setup_local_env.sh
-
-# Run all tests
-uv run pytest
-
-# Run tests for a specific module
-uv run --project src/runtime pytest src/runtime/tests
-
-# Run a single test
-uv run pytest src/runtime/tests/test_<name>.py::test_function_name
-
-# Static checks (black, isort, flake8, mypy, license headers)
-pre-commit run --all-files
-
-# After changing .proto files
-cd src/grpc && uv run compile-protos
-
-# Run simulation locally (from repo root)
-uv run alpasim_wizard deploy=local topology=1gpu driver=vavam wizard.log_dir=./my_run
-
-# Rebuild Rust bindings after editing src/utils_rs/
-uv pip install --force-reinstall -e src/utils_rs
+source setup_local_env.sh         # 环境初始化（必须 source）
+uv run pytest                     # 全量测试
+uv run pytest src/runtime/tests/test_<name>.py::test_func  # 单测
+pre-commit run --all-files        # 静态检查
+cd src/grpc && uv run compile-protos  # 修改 .proto 后重新生成
+uv run alpasim_wizard deploy=local topology=1gpu driver=vavam  # 本地仿真
 ```
 
-### Architecture
+### 架构
 
-AlpaSim is a collection of microservices communicating via gRPC. The **runtime** is the central orchestrator — it drives the simulation loop, issues calls to all other services, and produces logs. Services can be replicated for horizontal scaling.
+微服务 gRPC 通信，runtime 为中央编排器。
 
-**Data flow:** Wizard (config/launch) → Runtime (world state) → Trafficsim (non-ego actors) + NRE (camera frames) → Driver (ego policy → trajectory) → Controller (vehicle dynamics → egomotion) → Physics (ground constraints) → Runtime (log + repeat). Eval runs post-hoc on logs.
+**数据流：** Wizard → Runtime → Trafficsim + NRE → Driver → Controller → Physics → Runtime（循环）
 
-**Key modules under `src/`:**
-- `runtime/` — Simulation loop orchestrator, world state management, logging
-- `driver/` — Ego vehicle policy service (wraps Alpamayo, TransFuser, VaVAM, etc.)
-- `controller/` — Vehicle controller and dynamics model
-- `physics/` — Ground-mesh interaction constraints
-- `eval/` — Post-simulation metric computation from logs
-- `grpc/` — gRPC protocol definitions and generated code
-- `wizard/` — Configuration and deployment orchestration (Hydra-based)
-- `utils/` — Shared utilities (coordinate transforms, geometry)
-- `utils_rs/` — Rust-based performance-critical utilities (compiled via maturin/uv)
-- `plugins/` — Plugin system for extensibility
+**坐标系：** `local`(ENU) / `rig`(车体) / `aabb`(包围盒) / `ecef`(WGS84)。变量命名格式：`position_object_in_local`。
 
-### Coordinate Frames
+### 编码规范
 
-Four primary frames are used throughout. Variable names must indicate the frame:
+- Python：black + isort + flake8（行宽 120）+ mypy（`src/wizard/`）
+- License header 必须
+- `uv run` 代替手动激活 venv
+- Commit 使用祈使语气，rebase 后 force-push
 
-- **`local`** — Inertial ENU frame, fixed per scenario
-- **`rig`** — Body-fixed frame: x-forward, y-left, z-up, origin at rear axle ground projection
-- **`aabb`** — Body-fixed frame at center of object bounding box (same orientation as rig)
-- **`ecef`** — Earth-Centered, Earth-Fixed (WGS84)
-
-Naming convention: `position_object_in_local`, `rotation_local_to_rig`, `pose_ego_rig_to_aabb`. Transforms follow active convention — "A to B" moves a quantity from frame A to frame B. See CONTRIBUTING.md for detailed examples.
-
-### gRPC Service Frame Conventions
-
-- **Driver**: receives noised trajectory in `local` frame; returns poses in (noisy) `local` frame
-- **Controller**: expects `rig`-frame reference trajectory; returns future `local→rig` poses
-- **Physics/Trafficsim**: all communication in `local→AABB` transforms
-- **Sensorsim**: rig trajectory in `local` frame + per-camera `rig→sensor` calibration
-
-### Coding Conventions
-
-- Python formatting: black + isort (profile black) + flake8 (max line length 120)
-- mypy type checking on `src/wizard/` (config in `mypy.ini`)
-- License headers required on all `.py` files (auto-inserted by pre-commit)
-- Each `src/` subdirectory is an independent uv workspace member with its own `pyproject.toml`
-- Use `uv run` instead of activating virtualenvs directly
-- Commits: imperative mood, rebase onto `main` before submitting, force-push after rebase is expected
+---
 
 ## Alpamayo 1 (`alpamayo/`)
 
-### Environment & Commands
+**环境：** `uv venv ar1_venv && source ar1_venv/bin/activate && uv sync --active`
 
-```bash
-# Setup
-uv venv ar1_venv && source ar1_venv/bin/activate
-uv sync --active
+**推理测试：** `python src/alpamayo_r1/test_inference.py`（下载 ~22GB 权重）
 
-# Quick inference test (downloads ~22GB model weights)
-python src/alpamayo_r1/test_inference.py
-```
+**关键路径：**
+- 模型：`src/alpamayo_r1/models/`
+- Diffusion：`src/alpamayo_r1/diffusion/`
+- 动作空间：`src/alpamayo_r1/action_space/`
+- SFT：`finetune/sft/`
+- RL：`finetune/rl/`
+- Processor：`src/alpamayo_r1/processor/`
 
-### Architecture
+**要求：** Python 3.12，≥24GB VRAM，Flash Attention 2（fallback: sdpa），ruff 格式化
 
-A Vision-Language-Action (VLA) model with Chain-of-Causation (CoC) reasoning. Built on a Cosmos-Reason backbone with a diffusion-based action decoder. Produces 6.4s trajectory (64 waypoints at 10Hz) + reasoning traces.
-
-**Key source paths:** `src/alpamayo_r1/models/` (model components), `src/alpamayo_r1/diffusion/` (trajectory decoder), `src/alpamayo_r1/action_space/`, `src/alpamayo_r1/geometry/`. Fine-tuning in `finetune/sft/` (SFT) and `finetune/rl/` (RL post-training via Cosmos-RL).
-
-- Requires Python 3.12, GPU with ≥24GB VRAM
-- Uses Flash Attention 2 by default; fallback: `config.attn_implementation = "sdpa"`
-- Code formatting: ruff (line length 100)
+---
 
 ## Alpamayo 1.5 (`alpamayo1.5/`)
 
-### Environment & Commands
+**环境：** `uv venv a1_5_venv && source a1_5_venv/bin/activate && uv sync --active`
 
-```bash
-uv venv a1_5_venv && source a1_5_venv/bin/activate
-uv sync --active
+**推理测试：** `python src/alpamayo1_5/test_inference.py`
 
-# Quick inference test (downloads ~22GB model weights from HuggingFace)
-python src/alpamayo1_5/test_inference.py
-```
+**相比 1.0 升级：** RL 后训练、导航条件、VQA、可变相机数。使用 flow-matching（连续 rectified flow）替代离散 diffusion。
 
-### Architecture
+**集成到 AlpaSim：** `uv run alpasim_wizard deploy=local topology=1gpu driver=alpamayo1_5 ...`（详见 `docs/命令.md`）
 
-Inference-only release of the Alpamayo 1.5 VLA model. Upgraded from Alpamayo 1 with: RL post-training, navigation conditioning, general VQA, and flexible multi-camera support. Built on a Cosmos-Reason backbone with flow-matching action decoder.
+**要求：** 24–60GB VRAM，torch==2.8.0，权重：`nvidia/Alpamayo-1.5-10B`（HuggingFace gated）
 
-**Key source paths:** `src/alpamayo1_5/models/` (model components), `src/alpamayo1_5/diffusion/` (trajectory decoder via flow matching), `src/alpamayo1_5/action_space/`, `src/alpamayo1_5/geometry/`.
+---
 
-**Notebooks:** `inference.ipynb`, `inference_cam_num.ipynb` (variable camera count), `inference_nav.ipynb` (navigation conditioning), `inference_vqa.ipynb` (visual Q&A).
+## nuScenes → PAI CoC 数据集
 
-- Requires Python 3.12, GPU with 24–60GB VRAM depending on sampling config
-- Build system: `uv_build`; core deps: `torch==2.8.0`, `transformers==4.57.1`, `flash-attn`, `physical-ai-av==0.2.0`
-- Model weights gated on HuggingFace: `nvidia/Alpamayo-1.5-10B`
-- No training code (inference only); use Alpamayo 1 for SFT/RL training
+### 背景
 
-### Integration with AlpaSim
+- SFT/RL 训练代码期望 PAI（Physical AI AV）格式数据
+- 当前公开 SFT 默认只做轨迹监督（`label_components: ["traj_future"]`），不暴露 CoC text（见 [alpamayo#68](https://github.com/NVlabs/alpamayo/issues/68)）
+- RL 默认 reward 仅为轨迹 + 舒适度，无 reasoning 评分
+- 硬件：SFT 需 8×H100 80GB，RL 需 ≥5×H100 80GB
 
-Alpamayo 1.5 can be plugged into AlpaSim as a driver policy:
-```bash
-uv run alpasim_wizard deploy=local topology=1gpu driver=alpamayo1_5 ...
-```
-See `docs/命令.md` for full commands with scene IDs and HF offline config.
+### PAI 格式最小字段
 
-## nuScenes Mini → PAI-compatible CoC Dataset
+每个样本需包含：多相机图像序列（≥4 个相机）+ `camera_intrinsics` + `sensor_extrinsics` + `egomotion` + 未来轨迹（6.4s/64 waypoints/10Hz, ego frame）+ `clip_id` + 时间戳
 
-**Goal:** Convert nuScenes v1.0-mini into a PAI (Physical AI AV)-compatible format with Chain-of-Causation labels, for use in Alpamayo SFT and RL fine-tuning.
+### CoC 标签结构
 
-### Background
+- `longitudinal_decision` / `lateral_decision`
+- `critical_components`（结构化 JSON）
+- `coc_trace`（自然语言推理链）
 
-- **Alpamayo SFT** expects data in PAI format (Physical AI AV's `local_dir + chunk_ids` structure). See `alpamayo/docs/FINETUNE_SFT.md`.
-- **Alpamayo RL** requires a dataset in PAI format. See `alpamayo/finetune/rl/README.md`.
-- **Current SFT recipe defaults to trajectory supervision only** — the default `vla_processor.yaml` has `label_components: ["traj_future"]` and does not expose CoC text. See [NVlabs/alpamayo#68](https://github.com/NVlabs/alpamayo/issues/68). CoC SFT requires modifying the processor and sequence construction.
-- **RL reward** defaults to trajectory-only (ADE + comfort). CoC RL requires adding reasoning quality, reasoning-action consistency, and trajectory/safety rewards.
-- Official SFT example uses **8x H100 80GB**; RL local config requires **>=5x 80GB GPUs**.
+### 实施步骤
 
-### Original nuScenes-mini Structure
-
-- `samples/` — sensor data: 6 camera views, `LIDAR_TOP`, 5 radar channels
-- `sweeps/` — denser temporal sampling of the same sensors
-- `can_bus/` — CAN bus signals (IMU, pose, route, steering)
-- `maps/` — map data layers
-- `v1.0-mini/` — metadata JSONs (scenes, samples, categories, etc.)
-
-### PAI SFT Minimum Required Fields
-
-The official SFT example downloads these from PAI:
-- 4 camera image sequences (mp4 + timestamp parquet)
-- `camera_intrinsics`
-- `sensor_extrinsics`
-- `egomotion`
-
-For each nuScenes sample, the converted data must include:
-- `clip_id` / `sample_id`
-- Multi-camera image sequences (at minimum 4 of 6 cameras)
-- Per-frame timestamps
-- Camera intrinsics
-- Vehicle-to-camera extrinsics
-- Ego motion history
-- Ego future trajectory (6.4s, 64 waypoints at 10Hz, in ego frame)
-- Vehicle dimensions (optional geometry info)
-
-### CoC Label Structure (from paper)
-
-Each sample should carry structured CoC labels:
-- `longitudinal_decision` — e.g. "decelerate", "maintain speed"
-- `lateral_decision` — e.g. "keep lane", "change lane left"
-- `critical_components` — structured JSON of causal factors from the history window
-- `coc_trace` — natural language reasoning trace
-
-The CoC pipeline (from paper):
-1. Select clips where a driving decision actually occurred
-2. Select keyframe / keyframe range
-3. Label critical components from history (must be observable, no future leakage)
-4. Determine driving decision from history + future
-5. Compose into CoC trace
-
-For nuScenes mini, start with ~5 scene types: following deceleration, red-light stop, pedestrian yield, lane change preparation, obstacle detour.
-
-### Implementation Plan
-
-**Step 1: PAI-compatible nuScenes mini subset**
-- Write a nuScenes loader that outputs fields matching the PAI loader's expected dictionary format
-- Do NOT need to repackage into PAI's chunk/zip format — just match the field schema
-- This lets official SFT code eat the data without modification
-
-**Step 2: Add CoC labels**
-- Apply paper's decision / critical components / trace structure
-- Start with VLM-assisted auto-labeling, then human review
-- Validate format with a small sample first
-
-**Step 3: Modify SFT processor for CoC supervision**
-- Update sequence construction to: `[observation, egomotion, CoC reasoning, trajectory]`
-- Update loss mask so the model actually learns CoC text (not just trajectory)
-- Code locations: `alpamayo/finetune/sft/`, `alpamayo/src/alpamayo_r1/processor/`
-
-**Step 4: Extend RL reward**
-- Add reasoning quality reward
-- Add reasoning-action consistency reward
-- Keep trajectory / safety reward
-- Reasoning text is available in rollout completion before `<|cot_end|>` tag
-- Code location: `alpamayo/finetune/rl/`
-
-## Documentation (`docs/`)
-
-Chinese documentation for the AlpaSim ecosystem:
-- `功能说明.md` — Full module/feature documentation
-- `alpasim_modules_explained_zh.md` — Architecture deep-dive (uv workspace, gRPC, plugins)
-- `alpasim_pipeline_zh.md` — End-to-end pipeline walkthrough
-- `alpasim_repro_tutorial_zh.md` — Local reproduction tutorial
-- `deep-research-report.md` — CoC implementation, PhysicalAI dataset integration
-- `命令.md` — Commands for running Alpamayo 1.5 as an AlpaSim driver
+1. **PAI-compatible loader** — nuScenes loader 输出与 PAI loader 一致的字段字典，无需重打包为 chunk/zip
+2. **CoC 标注** — 5 类场景（跟车减速、红灯停车、行人让行、变道准备、障碍绕行），VLM 辅助 + 人工复核
+3. **修改 SFT processor** — 序列构造改为 `[observation, egomotion, CoC reasoning, trajectory]`，修改 loss mask 学习 CoC text
+4. **扩展 RL reward** — 增加 reasoning quality + reasoning-action consistency reward

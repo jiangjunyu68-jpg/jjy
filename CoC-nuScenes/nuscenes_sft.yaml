@@ -1,0 +1,20 @@
+# nuScenes mini SFT configuration
+#
+# Usage (from alpamayo/):
+#   PYTHONPATH=../CoC-nuScenes:$PYTHONPATH uv run finetune/sft/train_hf.py \
+#     --config-path=../CoC-nuScenes/configs \
+#     --config-name=nuscenes_sft \
+#     model.checkpoint_path=/path/to/checkpoint
+#
+# Inherits sft_stage1 (ar1_base model, LR=1e-5, grad_accum=4).
+# Overrides /data to use NuScenesDataset instead of PAIDataset.
+
+defaults:
+  - sft_stage1
+  - override /data: nuscenes_data
+  - _self_
+
+# Dataset config is in configs/data/nuscenes_data.yaml (loaded via defaults).
+# To override nuscenes_dir from CLI:
+#   data.train_dataset.nuscenes_dir=/path/to/nuScenes-mini
+#   data.val_dataset.nuscenes_dir=/path/to/nuScenes-mini

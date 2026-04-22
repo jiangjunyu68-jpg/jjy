@@ -1,0 +1,28 @@
+[project]
+name = "coc-nuscenes"
+version = "0.1.0"
+description = "nuScenes → PAI CoC dataset conversion for Alpamayo fine-tuning"
+requires-python = ">=3.12"
+dependencies = [
+    "numpy>=2.0.0",
+    "scipy>=1.14.0",
+    "pillow>=11.0.0",
+]
+
+[project.optional-dependencies]
+torch = [
+    "torch>=2.6.0",
+]
+annotate = [
+    "transformers>=4.50.0",
+    "torch>=2.6.0",
+    "torchvision>=0.21.0",
+    "accelerate>=1.0.0",
+]
+test = [
+    "torch>=2.6.0",
+    "pytest>=8.0.0",
+]
+
+[tool.ruff]
+line-length = 120
