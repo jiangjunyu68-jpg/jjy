@@ -1,0 +1,6 @@
+# Alpamayo 1.5 trainable model config.
+# checkpoint_path must point to an Alpamayo-1.5-10B checkpoint directory
+# containing config.json + model.safetensors.index.json (sharded weights).
+_target_: trainable_1_5.TrainableAlpamayo1_5.from_alpamayo_checkpoint
+checkpoint_path: ???
+vlm_name_or_path: nvidia/Alpamayo-1.5-10B

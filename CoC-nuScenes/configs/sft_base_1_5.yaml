@@ -1,0 +1,75 @@
+# Base SFT config for Alpamayo 1.5 on nuScenes.
+# Processor defaults are merged into each dataset's vla_preprocess_args.
+
+defaults:
+  - /vla_processor_1_5@data.train_dataset.vla_preprocess_args
+  - /vla_processor_1_5@data.val_dataset.vla_preprocess_args
+  - _self_
+
+data:
+  collate_fn:
+    _target_: processor_1_5.collate_fn_from_model_config
+    _partial_: true
+  train_dataset:
+    _recursive_: false
+    _target_: nuscenes_dataset.NuScenesDataset
+    nuscenes_dir: ???
+    version: v1.0-mini
+    num_history_steps: 16
+    num_future_steps: 64
+    time_step: 0.1
+    num_frames: 4
+    camera_channels:
+      - CAM_FRONT_LEFT
+      - CAM_FRONT
+      - CAM_FRONT_RIGHT
+    vla_preprocess_args:
+      generation_mode: false
+  val_dataset:
+    _recursive_: false
+    _target_: nuscenes_dataset.NuScenesDataset
+    nuscenes_dir: ???
+    version: v1.0-mini
+    num_history_steps: 16
+    num_future_steps: 64
+    time_step: 0.1
+    num_frames: 4
+    camera_channels:
+      - CAM_FRONT_LEFT
+      - CAM_FRONT
+      - CAM_FRONT_RIGHT
+    vla_preprocess_args:
+      generation_mode: true
+
+paths:
+  output_dir: ./output_sft_1_5
+
+callbacks: {}
+
+trainer:
+  output_dir: ${paths.output_dir}
+  per_device_train_batch_size: 1
+  per_device_eval_batch_size: 2
+  gradient_accumulation_steps: 1
+  learning_rate: 1.0e-4
+  warmup_steps: 100
+  logging_steps: 5
+  save_steps: 500
+  save_total_limit: 2
+  num_train_epochs: 3
+  bf16: true
+  dataloader_pin_memory: true
+  dataloader_num_workers: 2
+  remove_unused_columns: false
+  report_to: none
+  lr_scheduler_type: cosine_warmup_with_min_lr
+  lr_scheduler_kwargs:
+    min_lr: 1.0e-6
+  # Enable ZeRO-2 for Stage 1 VLM fine-tuning (set to path of zero2.json to activate)
+  deepspeed: null
+  gradient_checkpointing: true
+  gradient_checkpointing_kwargs:
+    use_reentrant: false
+
+task_name: alpamayo_1_5_sft
+run_name: ${task_name}_${now:%Y%m%d}_${now:%H%M%S}

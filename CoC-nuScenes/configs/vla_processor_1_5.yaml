@@ -1,0 +1,16 @@
+# Processor config for Alpamayo 1.5 Stage 1 SFT.
+# components_order drives the conversation structure;
+# label_components controls which tokens contribute to the loss.
+_target_: processor_1_5.get_preprocess_data_fn_from_model_config
+components_order:
+  - image
+  - traj_history
+  - prompt
+  - cot
+  - traj_future
+components_prompt:
+  - cot
+  - traj_future
+label_components:
+  - cot
+  - traj_future

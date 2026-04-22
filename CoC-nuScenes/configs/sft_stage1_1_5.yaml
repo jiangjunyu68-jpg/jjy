@@ -1,0 +1,28 @@
+# Stage 1 SFT config for Alpamayo 1.5:
+# Freeze diffusion expert, train VLM backbone on CoC reasoning + discrete trajectory tokens.
+# Mirrors alpamayo R1's sft_stage1.yaml but targets Alpamayo 1.5.
+#
+# Usage (from project root):
+#   PYTHONPATH=alpamayo/src:alpamayo/finetune:alpamayo1.5/src:CoC-nuScenes:$PYTHONPATH \
+#   uv run CoC-nuScenes/train_hf_1_5.py \
+#     --config-path=CoC-nuScenes/configs \
+#     --config-name=sft_stage1_1_5 \
+#     model.checkpoint_path=/path/to/Alpamayo-1.5-10B \
+#     data.train_dataset.nuscenes_dir=/path/to/nuScenes-mini \
+#     data.val_dataset.nuscenes_dir=/path/to/nuScenes-mini
+
+defaults:
+  - sft_base_1_5
+  - /models/a1_5_base@model
+  - _self_
+
+trainer:
+  lr_multiplier:
+    vlm.model.visual: 0.1
+  ddp_find_unused_parameters: false
+  gradient_accumulation_steps: 4
+  learning_rate: 1.0e-5
+  warmup_steps: 500
+
+paths:
+  output_dir: output_stage1_1_5
