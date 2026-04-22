@@ -118,7 +118,20 @@ class TrainableAlpamayo1_5(Alpamayo1_5, TrajectoryFusionWithFutureMixin):
     """Alpamayo 1.5 with Stage 1 SFT training forward()."""
 
     def __init__(self, config, pretrained_modules=None, original_vocab_size=None, print_param_count=True):
-        super().__init__(config, pretrained_modules, original_vocab_size, print_param_count)
+        super().__init__(config, pretrained_modules, original_vocab_size)
+
+    def _initialize_qwenvl3_vlm(self, config):
+        """Override: create VLM with sdpa attention. Uses assign=True in load_state_dict to handle lazy-init params."""
+        from transformers import Qwen3VLConfig, Qwen3VLForConditionalGeneration
+
+        vlm_config = Qwen3VLConfig.from_pretrained(
+            config.vlm_name_or_path,
+            attn_implementation="sdpa",
+        )
+        self.original_vocab_size = vlm_config.text_config.vocab_size
+        vlm_config.text_config.vocab_size = config.vocab_size
+        vlm_config.vocab_size = config.vocab_size
+        self.vlm = Qwen3VLForConditionalGeneration(vlm_config)
 
     @classmethod
     def from_alpamayo_checkpoint(cls, checkpoint_path: str, vlm_name_or_path: str, **kwargs):
@@ -143,12 +156,19 @@ class TrainableAlpamayo1_5(Alpamayo1_5, TrajectoryFusionWithFutureMixin):
                 "tokens_per_history_traj": checkpoint_config.get("tokens_per_history_traj"),
                 "tokens_per_future_traj": checkpoint_config.get("tokens_per_future_traj"),
                 "model_dtype": checkpoint_config.get("model_dtype", "bfloat16"),
-                "attn_implementation": checkpoint_config.get("attn_implementation", "flash_attention_2"),
+                "attn_implementation": "sdpa",
                 "min_pixels": checkpoint_config.get("min_pixels"),
                 "max_pixels": checkpoint_config.get("max_pixels"),
                 "add_special_tokens": checkpoint_config.get("add_special_tokens", True),
                 "include_camera_ids": checkpoint_config.get("include_camera_ids", False),
                 "include_frame_nums": checkpoint_config.get("include_frame_nums", False),
+                "action_space_cfg": checkpoint_config.get("action_space_cfg"),
+                "diffusion_cfg": checkpoint_config.get("diffusion_cfg"),
+                "action_in_proj_cfg": checkpoint_config.get("action_in_proj_cfg"),
+                "action_out_proj_cfg": checkpoint_config.get("action_out_proj_cfg"),
+                "expert_cfg": checkpoint_config.get("expert_cfg"),
+                "keep_same_dtype": checkpoint_config.get("keep_same_dtype", True),
+                "expert_non_causal_attention": checkpoint_config.get("expert_non_causal_attention", True),
             }
         )
 

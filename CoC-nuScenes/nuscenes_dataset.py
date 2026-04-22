@@ -26,6 +26,7 @@ class NuScenesDataset(Dataset):
         num_future_steps: int = 64,
         time_step: float = 0.1,
         num_frames: int = 4,
+        coc_events_path: str | None = None,
         model_config: Any | None = None,
         vla_preprocess_args: dict | None = None,
     ):
@@ -38,6 +39,9 @@ class NuScenesDataset(Dataset):
             camera_channels=camera_channels,
             num_frames=num_frames,
         )
+
+        if coc_events_path:
+            self.loader.load_coc_events(coc_events_path)
 
         # Collect all sample tokens across all scenes
         self.sample_tokens: list[str] = []
@@ -70,6 +74,12 @@ class NuScenesDataset(Dataset):
         for key in ("ego_history_xyz", "ego_history_rot", "ego_future_xyz", "ego_future_rot"):
             if sample_data[key].dim() > 2:
                 sample_data[key] = sample_data[key].squeeze(0)
+
+        # Default CoC fields for samples without annotations
+        if "cot" not in sample_data:
+            sample_data["cot"] = "Maintain current driving state."
+            sample_data["meta_action_strings"] = "cruising / lane_keeping"
+            sample_data["label_components"] = ["cot", "traj_future"]
 
         if self.vla_preprocess_func is not None:
             sample_data["tokenized_data"] = self.vla_preprocess_func(data=sample_data)

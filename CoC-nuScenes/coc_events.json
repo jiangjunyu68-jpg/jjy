@@ -1,0 +1,620 @@
+{
+  "scene-0061": {
+    "scene_name": "scene-0061",
+    "num_keyframes": 39,
+    "events": [
+      {
+        "frame": 2,
+        "timestamp_us": 1532402928698048,
+        "transition": "accelerating→cruising",
+        "future_trajectory": [
+          {
+            "time_offset_s": 0.5,
+            "position_m": [
+              406.82,
+              1168.48
+            ],
+            "velocity_m_s": 8.41
+          },
+          {
+            "time_offset_s": 1.0,
+            "position_m": [
+              405.5,
+              1164.63
+            ],
+            "velocity_m_s": 8.13
+          },
+          {
+            "time_offset_s": 1.45,
+            "position_m": [
+              404.37,
+              1161.34
+            ],
+            "velocity_m_s": 7.66
+          },
+          {
+            "time_offset_s": 1.95,
+            "position_m": [
+              403.2,
+              1157.78
+            ],
+            "velocity_m_s": 7.57
+          },
+          {
+            "time_offset_s": 2.5,
+            "position_m": [
+              401.96,
+              1153.97
+            ],
+            "velocity_m_s": 7.27
+          },
+          {
+            "time_offset_s": 3.0,
+            "position_m": [
+              400.91,
+              1150.63
+            ],
+            "velocity_m_s": 7.01
+          },
+          {
+            "time_offset_s": 3.5,
+            "position_m": [
+              399.91,
+              1147.4
+            ],
+            "velocity_m_s": 6.76
+          },
+          {
+            "time_offset_s": 3.95,
+            "position_m": [
+              399.08,
+              1144.62
+            ],
+            "velocity_m_s": 6.47
+          },
+          {
+            "time_offset_s": 4.45,
+            "position_m": [
+              398.22,
+              1141.58
+            ],
+            "velocity_m_s": 6.32
+          },
+          {
+            "time_offset_s": 4.95,
+            "position_m": [
+              397.49,
+              1138.66
+            ],
+            "velocity_m_s": 6.01
+          },
+          {
+            "time_offset_s": 5.45,
+            "position_m": [
+              396.92,
+              1135.84
+            ],
+            "velocity_m_s": 5.76
+          },
+          {
+            "time_offset_s": 6.0,
+            "position_m": [
+              396.46,
+              1132.81
+            ],
+            "velocity_m_s": 5.57
+          }
+        ],
+        "longitudinal_decision": "set_speed_tracking",
+        "lateral_decision": "lane_keeping",
+        "critical_components": [
+          {
+            "category": "vehicle",
+            "description": "truck on the left side of the road",
+            "frame_index": 0
+          },
+          {
+            "category": "road_condition",
+            "description": "road is clear ahead",
+            "frame_index": 2
+          }
+        ],
+        "coc_trace": "The ego vehicle is accelerating to match the speed of the surrounding traffic and then maintains a steady speed as the road ahead is clear and there are no obstacles.",
+        "confidence": "high"
+      },
+      {
+        "frame": 5,
+        "timestamp_us": 1532402930152601,
+        "transition": "cruising→decelerating",
+        "future_trajectory": [
+          {
+            "time_offset_s": 0.5,
+            "position_m": [
+              403.2,
+              1157.78
+            ],
+            "velocity_m_s": 7.57
+          },
+          {
+            "time_offset_s": 1.05,
+            "position_m": [
+              401.96,
+              1153.97
+            ],
+            "velocity_m_s": 7.27
+          },
+          {
+            "time_offset_s": 1.55,
+            "position_m": [
+              400.91,
+              1150.63
+            ],
+            "velocity_m_s": 7.01
+          },
+          {
+            "time_offset_s": 2.05,
+            "position_m": [
+              399.91,
+              1147.4
+            ],
+            "velocity_m_s": 6.76
+          },
+          {
+            "time_offset_s": 2.49,
+            "position_m": [
+              399.08,
+              1144.62
+            ],
+            "velocity_m_s": 6.47
+          },
+          {
+            "time_offset_s": 2.99,
+            "position_m": [
+              398.22,
+              1141.58
+            ],
+            "velocity_m_s": 6.32
+          },
+          {
+            "time_offset_s": 3.49,
+            "position_m": [
+              397.49,
+              1138.66
+            ],
+            "velocity_m_s": 6.01
+          },
+          {
+            "time_offset_s": 3.99,
+            "position_m": [
+              396.92,
+              1135.84
+            ],
+            "velocity_m_s": 5.76
+          },
+          {
+            "time_offset_s": 4.54,
+            "position_m": [
+              396.46,
+              1132.81
+            ],
+            "velocity_m_s": 5.57
+          },
+          {
+            "time_offset_s": 5.04,
+            "position_m": [
+              396.29,
+              1130.23
+            ],
+            "velocity_m_s": 5.15
+          },
+          {
+            "time_offset_s": 5.55,
+            "position_m": [
+              396.36,
+              1127.75
+            ],
+            "velocity_m_s": 4.97
+          }
+        ],
+        "longitudinal_decision": "speed_adaptation",
+        "lateral_decision": "lane_keeping",
+        "critical_components": [
+          {
+            "category": "vehicle",
+            "description": "white van ahead in the same lane",
+            "frame_index": 2
+          },
+          {
+            "category": "road_condition",
+            "description": "construction zone with barriers on the right side",
+            "frame_index": 3
+          }
+        ],
+        "coc_trace": "The vehicle is decelerating to adapt speed due to the presence of a white van ahead and the construction zone on the right side.",
+        "confidence": "high"
+      },
+      {
+        "frame": 6,
+        "timestamp_us": 1532402930648325,
+        "transition": "decelerating→cruising",
+        "future_trajectory": [
+          {
+            "time_offset_s": 0.55,
+            "position_m": [
+              401.96,
+              1153.97
+            ],
+            "velocity_m_s": 7.27
+          },
+          {
+            "time_offset_s": 1.05,
+            "position_m": [
+              400.91,
+              1150.63
+            ],
+            "velocity_m_s": 7.01
+          },
+          {
+            "time_offset_s": 1.55,
+            "position_m": [
+              399.91,
+              1147.4
+            ],
+            "velocity_m_s": 6.76
+          },
+          {
+            "time_offset_s": 2.0,
+            "position_m": [
+              399.08,
+              1144.62
+            ],
+            "velocity_m_s": 6.47
+          },
+          {
+            "time_offset_s": 2.5,
+            "position_m": [
+              398.22,
+              1141.58
+            ],
+            "velocity_m_s": 6.32
+          },
+          {
+            "time_offset_s": 3.0,
+            "position_m": [
+              397.49,
+              1138.66
+            ],
+            "velocity_m_s": 6.01
+          },
+          {
+            "time_offset_s": 3.5,
+            "position_m": [
+              396.92,
+              1135.84
+            ],
+            "velocity_m_s": 5.76
+          },
+          {
+            "time_offset_s": 4.05,
+            "position_m": [
+              396.46,
+              1132.81
+            ],
+            "velocity_m_s": 5.57
+          },
+          {
+            "time_offset_s": 4.55,
+            "position_m": [
+              396.29,
+              1130.23
+            ],
+            "velocity_m_s": 5.15
+          },
+          {
+            "time_offset_s": 5.05,
+            "position_m": [
+              396.36,
+              1127.75
+            ],
+            "velocity_m_s": 4.97
+          },
+          {
+            "time_offset_s": 5.55,
+            "position_m": [
+              396.65,
+              1125.42
+            ],
+            "velocity_m_s": 4.68
+          }
+        ],
+        "longitudinal_decision": "set_speed_tracking",
+        "lateral_decision": "lane_keeping",
+        "critical_components": [
+          {
+            "category": "vehicle",
+            "description": "white van ahead in the same lane",
+            "frame_index": 3
+          },
+          {
+            "category": "vehicle",
+            "description": "black car in the adjacent right lane",
+            "frame_index": 4
+          }
+        ],
+        "coc_trace": "The ego vehicle transitions from decelerating to cruising as it begins to track the speed of the white van ahead in the same lane.",
+        "confidence": "high"
+      },
+      {
+        "frame": 13,
+        "timestamp_us": 1532402934146351,
+        "transition": "straight→turning",
+        "future_trajectory": [
+          {
+            "time_offset_s": 0.55,
+            "position_m": [
+              396.46,
+              1132.81
+            ],
+            "velocity_m_s": 5.57
+          },
+          {
+            "time_offset_s": 1.05,
+            "position_m": [
+              396.29,
+              1130.23
+            ],
+            "velocity_m_s": 5.15
+          },
+          {
+            "time_offset_s": 1.55,
+            "position_m": [
+              396.36,
+              1127.75
+            ],
+            "velocity_m_s": 4.97
+          },
+          {
+            "time_offset_s": 2.05,
+            "position_m": [
+              396.65,
+              1125.42
+            ],
+            "velocity_m_s": 4.68
+          },
+          {
+            "time_offset_s": 2.55,
+            "position_m": [
+              397.14,
+              1123.22
+            ],
+            "velocity_m_s": 4.51
+          },
+          {
+            "time_offset_s": 3.05,
+            "position_m": [
+              397.8,
+              1121.22
+            ],
+            "velocity_m_s": 4.21
+          },
+          {
+            "time_offset_s": 3.55,
+            "position_m": [
+              398.69,
+              1119.26
+            ],
+            "velocity_m_s": 4.3
+          },
+          {
+            "time_offset_s": 4.05,
+            "position_m": [
+              399.82,
+              1117.34
+            ],
+            "velocity_m_s": 4.46
+          },
+          {
+            "time_offset_s": 4.5,
+            "position_m": [
+              400.97,
+              1115.79
+            ],
+            "velocity_m_s": 4.29
+          },
+          {
+            "time_offset_s": 5.0,
+            "position_m": [
+              402.37,
+              1114.25
+            ],
+            "velocity_m_s": 4.17
+          },
+          {
+            "time_offset_s": 5.55,
+            "position_m": [
+              404.01,
+              1112.76
+            ],
+            "velocity_m_s": 4.02
+          }
+        ],
+        "longitudinal_decision": "speed_adaptation",
+        "lateral_decision": "turn",
+        "critical_components": [
+          {
+            "category": "road_marking",
+            "description": "White left-turn arrow painted on the road surface",
+            "frame_index": 4
+          },
+          {
+            "category": "traffic_light",
+            "description": "Green traffic light for the turning lane",
+            "frame_index": 4
+          },
+          {
+            "category": "vehicle",
+            "description": "White minivan ahead in the same lane",
+            "frame_index": 4
+          }
+        ],
+        "coc_trace": "The vehicle is slowing down and preparing to turn left, as indicated by the left-turn arrow on the road and the green traffic light for the turning lane.",
+        "confidence": "high"
+      },
+      {
+        "frame": 27,
+        "timestamp_us": 1532402941297218,
+        "transition": "turning→straight",
+        "future_trajectory": [
+          {
+            "time_offset_s": 0.5,
+            "position_m": [
+              409.66,
+              1109.16
+            ],
+            "velocity_m_s": 2.74
+          },
+          {
+            "time_offset_s": 0.9,
+            "position_m": [
+              410.59,
+              1108.71
+            ],
+            "velocity_m_s": 2.59
+          },
+          {
+            "time_offset_s": 1.4,
+            "position_m": [
+              411.7,
+              1108.18
+            ],
+            "velocity_m_s": 2.47
+          },
+          {
+            "time_offset_s": 1.9,
+            "position_m": [
+              412.77,
+              1107.68
+            ],
+            "velocity_m_s": 2.37
+          },
+          {
+            "time_offset_s": 2.4,
+            "position_m": [
+              413.83,
+              1107.18
+            ],
+            "velocity_m_s": 2.32
+          },
+          {
+            "time_offset_s": 2.9,
+            "position_m": [
+              414.89,
+              1106.69
+            ],
+            "velocity_m_s": 2.35
+          },
+          {
+            "time_offset_s": 3.4,
+            "position_m": [
+              415.91,
+              1106.22
+            ],
+            "velocity_m_s": 2.24
+          },
+          {
+            "time_offset_s": 3.9,
+            "position_m": [
+              416.94,
+              1105.76
+            ],
+            "velocity_m_s": 2.27
+          },
+          {
+            "time_offset_s": 4.4,
+            "position_m": [
+              418.08,
+              1105.3
+            ],
+            "velocity_m_s": 2.46
+          },
+          {
+            "time_offset_s": 5.0,
+            "position_m": [
+              419.45,
+              1104.85
+            ],
+            "velocity_m_s": 2.4
+          },
+          {
+            "time_offset_s": 5.5,
+            "position_m": [
+              420.46,
+              1104.6
+            ],
+            "velocity_m_s": 2.08
+          }
+        ],
+        "longitudinal_decision": "set_speed_tracking",
+        "lateral_decision": "lane_keeping",
+        "critical_components": [
+          {
+            "category": "road_markings",
+            "description": "Double yellow lines on the left side of the road, indicating a no-passing zone and lane boundary",
+            "frame_index": 0
+          },
+          {
+            "category": "traffic_cones",
+            "description": "Orange traffic cones lining the right edge of the road, indicating a lane closure or construction zone",
+            "frame_index": 0
+          },
+          {
+            "category": "ego_vehicle",
+            "description": "White minivan maintaining a steady position within the lane, with decreasing speed",
+            "frame_index": 3
+          }
+        ],
+        "coc_trace": "The vehicle is maintaining its lane and reducing speed due to the presence of traffic cones and road markings indicating a lane closure ahead.",
+        "confidence": "high"
+      },
+      {
+        "frame": 36,
+        "timestamp_us": 1532402945697148,
+        "transition": "straight→turning",
+        "future_trajectory": [
+          {
+            "time_offset_s": 0.6,
+            "position_m": [
+              419.45,
+              1104.85
+            ],
+            "velocity_m_s": 2.4
+          },
+          {
+            "time_offset_s": 1.1,
+            "position_m": [
+              420.46,
+              1104.6
+            ],
+            "velocity_m_s": 2.08
+          }
+        ],
+        "longitudinal_decision": "speed_adaptation",
+        "lateral_decision": "turn",
+        "critical_components": [
+          {
+            "category": "road_marking",
+            "description": "curved yellow double line indicating a turn ahead",
+            "frame_index": 4
+          },
+          {
+            "category": "traffic_cone",
+            "description": "row of orange traffic cones guiding the path along a curved road",
+            "frame_index": 4
+          }
+        ],
+        "coc_trace": "The vehicle is turning right as indicated by the curved yellow double line and the alignment of traffic cones, requiring speed adaptation to safely navigate the curve.",
+        "confidence": "high"
+      }
+    ]
+  }
+}

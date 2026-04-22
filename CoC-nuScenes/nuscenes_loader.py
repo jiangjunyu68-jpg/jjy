@@ -321,7 +321,7 @@ class NuScenesLoader:
         camera_tmin = all_timestamps.min()
         relative_timestamps = (all_timestamps - camera_tmin).float() * 1e-6
 
-        return {
+        result = {
             "image_frames": image_frames,
             "camera_indices": camera_indices,
             "ego_history_xyz": ego_history_xyz_tensor,
@@ -333,3 +333,47 @@ class NuScenesLoader:
             "t0_us": t0_us,
             "clip_id": sample_token,
         }
+
+        # Merge CoC annotation if available
+        coc = self._get_coc_for_sample(sample_token)
+        if coc:
+            result["cot"] = coc["coc_trace"]
+            result["meta_action_strings"] = (
+                f"{coc['longitudinal_decision']} / {coc['lateral_decision']}"
+            )
+            result["label_components"] = ["cot", "traj_future"]
+
+        return result
+
+    def load_coc_events(self, coc_json_path: str) -> None:
+        """Load CoC annotations from auto_annotate.py output.
+
+        Builds an index: sample_token → event dict.
+        """
+        with open(coc_json_path) as f:
+            raw = json.load(f)
+
+        # Build (scene_name, frame_index) → event
+        coc_by_frame: dict[tuple[str, int], dict] = {}
+        for scene_name, info in raw.items():
+            for event in info.get("events", []):
+                if "error" not in event:
+                    coc_by_frame[(scene_name, event["frame"])] = event
+
+        # Build sample_token → (scene_name, frame_index) mapping
+        self._coc_by_sample: dict[str, dict] = {}
+        for scene in self._scenes:
+            st = scene["first_sample_token"]
+            idx = 0
+            while st:
+                ev = coc_by_frame.get((scene["name"], idx))
+                if ev:
+                    self._coc_by_sample[st] = ev
+                st = next((s["next"] for s in self._samples if s["token"] == st), "")
+                idx += 1
+
+    def _get_coc_for_sample(self, sample_token: str) -> dict | None:
+        """Look up CoC annotation for a sample token."""
+        if not hasattr(self, "_coc_by_sample"):
+            return None
+        return self._coc_by_sample.get(sample_token)
