@@ -11,7 +11,7 @@ This workspace contains several related projects for autonomous driving research
 - **`alpamayo1.5/`** — Alpamayo 1.5 VLA model (inference only): adds RL post-training, navigation conditioning, VQA, and variable camera count support.
 - **`Alpamayo-1.5-10B/`** — Pre-trained model weights only (safetensors). No source code.
 - **`nuScenes-mini/`** — nuScenes v1.0-mini dataset (sensor data, CAN bus, maps). No code.
-- **`readme/`** — Chinese documentation for AlpaSim architecture, pipeline, and reproduction tutorials.
+- **`docs/`** — Chinese documentation for AlpaSim architecture, pipeline, and reproduction tutorials.
 
 ## AlpaSim (`alpasim/`)
 
@@ -142,7 +142,7 @@ Alpamayo 1.5 can be plugged into AlpaSim as a driver policy:
 ```bash
 uv run alpasim_wizard deploy=local topology=1gpu driver=alpamayo1_5 ...
 ```
-See `readme/命令.md` for full commands with scene IDs and HF offline config.
+See `docs/命令.md` for full commands with scene IDs and HF offline config.
 
 ## nuScenes Mini → PAI-compatible CoC Dataset
 
@@ -223,7 +223,7 @@ For nuScenes mini, start with ~5 scene types: following deceleration, red-light 
 - Reasoning text is available in rollout completion before `<|cot_end|>` tag
 - Code location: `alpamayo/finetune/rl/`
 
-## Documentation (`readme/`)
+## Documentation (`docs/`)
 
 Chinese documentation for the AlpaSim ecosystem:
 - `功能说明.md` — Full module/feature documentation
