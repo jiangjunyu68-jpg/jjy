@@ -1,0 +1,202 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 NVIDIA Corporation
+
+"""Policy event for event-based simulation loop.
+
+Opens the per-step StepContext, gathers observations (egopose, route,
+recording ground truth), queries the driver, and writes the transformed
+trajectory into the context for downstream pipeline events.
+"""
+
+from __future__ import annotations
+
+import logging
+from typing import Optional
+
+import numpy as np
+from alpasim_runtime.events.base import EventPriority, EventQueue, RecurringEvent
+from alpasim_runtime.events.state import RolloutState, ServiceBundle
+from alpasim_runtime.route_generator import RouteGenerator
+from alpasim_utils import geometry
+
+logger = logging.getLogger(__name__)
+
+
+class PolicyEvent(RecurringEvent):
+    """Open per-step context, gather observations, query driver.
+
+    Handles egopose submission, sync tracking, route updates, and recording
+    ground-truth submission.  Everything after the driver query (controller,
+    physics, traffic, commit) is handled by downstream pipeline events.
+    """
+
+    priority: int = EventPriority.POLICY
+
+    def __init__(
+        self,
+        timestamp_us: int,
+        policy_timestep_us: int,
+        services: ServiceBundle,
+        camera_ids: list[str],
+        route_generator: Optional[RouteGenerator],
+        send_recording_ground_truth: bool,
+    ):
+        """
+        功能: 记录策略事件周期、相机列表和路由配置，用于在每个决策时刻组织 driver 输入。
+        
+        输入:
+            timestamp_us: 当前策略事件的触发时间戳。
+            policy_timestep_us: driver 推理事件的调度周期。
+            services: 构造 driver 输入与下发推理请求时会用到的服务集合。
+            camera_ids: 需要为 driver 收集图像的相机标识列表。
+            route_generator: 可选的路线生成器，用于在推理前补充 route 信息。
+            send_recording_ground_truth: 是否把录制日志中的 GT 数据一并发送给 driver。
+        输出:
+            无显式返回值，结果通过状态更新、副作用或日志体现。
+        """
+        super().__init__(timestamp_us=timestamp_us)
+        self.interval_us = policy_timestep_us
+        self.services = services
+        self.camera_ids = camera_ids
+        self.route_generator = route_generator
+        self.send_recording_ground_truth = send_recording_ground_truth
+
+    async def run(self, state: RolloutState, queue: EventQueue) -> None:
+        """
+        功能: 汇总当前 step 需要送给 driver 的图像、位姿、路线与 GT 信息，调用 driver 推理并把规划轨迹写入 `StepContext`。
+        
+        输入:
+            state: 类型为 `RolloutState` 的输入参数。
+            queue: 类型为 `EventQueue` 的输入参数。
+        输出:
+            无显式返回值，结果通过状态更新、副作用或日志体现。
+        """
+        step_start_us = self.timestamp_us
+        target_time_us = step_start_us + self.interval_us
+        svc = self.services
+
+        # --- Step boundary: fill timing on existing StepContext ---
+        assert (
+            state.step_context is not None
+        ), "StepContext must exist before PolicyEvent (created by StepEvent)"
+        state.step_context.step_start_us = step_start_us
+        state.step_context.target_time_us = target_time_us
+        state.step_context.force_gt = target_time_us in state.unbound.force_gt_period
+
+        # --- Sensor sync validation ---
+        if state.unbound.assert_zero_decision_delay:
+            assert_sensors_up_to_date(state, step_start_us, self.camera_ids)
+
+        # --- Submit observations concurrently ---
+        # Send all egomotion observations since the last update, not just the
+        # latest one.  When pose_reporting_interval_us > 0 the controller
+        # produces intermediate poses that StepEvent appends to the estimated
+        # trajectory.  The driver should receive every one of them.
+        all_ts = state.ego_trajectory_estimate.timestamps_us
+        mask = (all_ts > state.last_egopose_update_us) & (all_ts <= step_start_us)
+        ts_arr = all_ts[mask]
+        if len(ts_arr) == 0:
+            ts_arr = np.array([step_start_us], dtype=np.uint64)
+
+        ego_trajectory = state.ego_trajectory_estimate.trajectory().interpolate(ts_arr)
+        dynamics_arr = state.ego_trajectory_estimate.interpolate_dynamics(ts_arr)
+        dynamic_states_in_rig = geometry.array_to_dynamic_states(dynamics_arr)
+
+        if (self.route_generator is not None or self.send_recording_ground_truth) and (
+            state.ego_trajectory.timestamps_us[-1] != step_start_us
+        ):
+            raise ValueError(
+                f"Timestamp mismatch: {state.ego_trajectory.timestamps_us[-1]} "
+                f"!= {step_start_us}"
+            )
+
+        ctx = state.step_context
+        ctx.track_task(
+            svc.driver.submit_trajectory(ego_trajectory, dynamic_states_in_rig)
+        )
+
+        if self.route_generator is not None:
+            pose_local_to_rig = state.ego_trajectory.last_pose
+            route = self.route_generator.generate_route(
+                step_start_us, pose_local_to_rig
+            )
+            route = RouteGenerator.prepare_for_policy(route)
+            ctx.track_task(svc.driver.submit_route(step_start_us, route))
+
+        if self.send_recording_ground_truth:
+            gt_traj = state.unbound.gt_ego_trajectory
+            pose_local_to_rig = state.ego_trajectory.last_pose
+            traj_in_rig = gt_traj.transform(pose_local_to_rig.inverse())
+            ctx.track_task(
+                svc.driver.submit_recording_ground_truth(step_start_us, traj_in_rig)
+            )
+
+        # Barrier: all observations (images + egopose + route + GT) must
+        # reach the driver before we call drive().
+        await ctx.drain_outstanding_tasks()
+        state.last_egopose_update_us = step_start_us
+
+        # --- Driver query ---
+        drive_trajectory_noisy = await svc.driver.drive(
+            time_now_us=step_start_us,
+            time_query_us=target_time_us,
+            renderer_data=state.data_sensorsim_to_driver,
+        )
+        state.data_sensorsim_to_driver = None  # Consumed
+
+        # --- Transform from noisy to true local frame ---
+        drive_trajectory = transform_trajectory_from_noisy_to_true_local_frame(
+            state, drive_trajectory_noisy
+        )
+        state.step_context.driver_trajectory = drive_trajectory
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+
+def assert_sensors_up_to_date(
+    state: RolloutState, step_start_us: int, camera_ids: list[str]
+) -> None:
+    """Validate that egopose and all camera frames are current before the policy decision."""
+    # --- egopose freshness ---
+    latest_ego_us = int(state.ego_trajectory_estimate.timestamps_us[-1])
+    if latest_ego_us != step_start_us:
+        raise ValueError(
+            f"Egopose not up to date at {step_start_us}: "
+            f"ego_trajectory_estimate latest timestamp is {latest_ego_us}"
+        )
+
+    # --- camera freshness ---
+    if not state.last_camera_frame_us:
+        return  # First step — no cameras have fired yet
+
+    stale = [
+        cid
+        for cid in camera_ids
+        if state.last_camera_frame_us.get(cid, 0) != step_start_us
+    ]
+    if stale:
+        raise ValueError(f"Cameras not up to date at {step_start_us}: {stale}")
+
+
+def transform_trajectory_from_noisy_to_true_local_frame(
+    state: RolloutState, drive_trajectory_noisy: geometry.Trajectory
+) -> geometry.Trajectory:
+    """Transform trajectory from noisy local frame to true local frame.
+
+    The driver operates in the "noisy" (estimated) rig frame. To map its output
+    into the true local frame we:
+
+    1. Undo the estimated rig frame:  ``T_estimate_inv * traj``
+    2. Apply the true rig frame:      ``T_true * result``
+
+    When no egomotion noise model is active, ``ego_trajectory_estimate`` tracks
+    ``ego_trajectory`` exactly and the transform is identity.  When noise is
+    present the two trajectories diverge and this mapping compensates for the
+    drift the driver doesn't know about.
+    """
+    return drive_trajectory_noisy.transform(
+        state.ego_trajectory_estimate.last_pose.inverse()
+    ).transform(state.ego_trajectory.last_pose)
