@@ -1,2 +1,14 @@
 /nuScenes-mini
 /Alpamayo-1.5-10B
+
+# Python
+__pycache__/
+*.pyc
+
+# Training outputs
+outputs/
+CoC-nuScenes/output_*/
+CoC-nuScenes/videos/
+
+# Misc
+vla_coc/
