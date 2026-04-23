@@ -20,7 +20,7 @@ from typing import Any
 import torch
 
 from alpamayo1_5.models.base_model import SPECIAL_TOKENS, TRAJ_TOKEN
-import constants as constants_1_5
+from . import constants as constants_1_5
 
 
 def get_component_str(

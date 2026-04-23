@@ -1,5 +1,6 @@
 """Dataset class that wraps NuScenesLoader, compatible with PAIDataset interface."""
 
+from types import SimpleNamespace
 from typing import Any
 
 import torch
@@ -7,7 +8,7 @@ from hydra.utils import instantiate
 from omegaconf import OmegaConf
 from torch.utils.data import Dataset
 
-from nuscenes_loader import NuScenesLoader
+from .nuscenes_loader import NuScenesLoader
 
 
 class NuScenesDataset(Dataset):
@@ -58,10 +59,11 @@ class NuScenesDataset(Dataset):
 
         # Wire up VLA preprocessor (same pattern as PAIDataset)
         self.vla_preprocess_func = None
-        if model_config is not None and isinstance(model_config, dict):
-            model_config = OmegaConf.create(model_config)
         if vla_preprocess_args is not None:
-            self.vla_preprocess_func = instantiate(vla_preprocess_args, model_config=model_config)
+            # Convert model_config dict to SimpleNamespace so Hydra won't recursively
+            # instantiate nested configs (e.g. diffusion_cfg, action_space_cfg).
+            mc = SimpleNamespace(**model_config) if isinstance(model_config, dict) else model_config
+            self.vla_preprocess_func = instantiate(vla_preprocess_args, model_config=mc, _recursive_=False)
 
     def __len__(self) -> int:
         return len(self.sample_tokens)

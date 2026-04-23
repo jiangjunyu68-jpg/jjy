@@ -152,28 +152,47 @@ uv run alpasim_wizard deploy=local topology=1gpu driver=vavam  # 本地仿真
 
 ### 文件结构
 
-| 文件 | 说明 |
-|------|------|
-| `CoC-nuScenes/trainable_1_5.py` | TrainableAlpamayo1_5：Stage 1 SFT forward()，TrajectoryFusionWithFutureMixin |
-| `CoC-nuScenes/processor_1_5.py` | Processor 使用 1.5 SPECIAL_TOKENS，支持 `cot` + `traj_future` |
-| `CoC-nuScenes/conversation_1_5.py` | Conversation 模板，支持 `cot` |
-| `CoC-nuScenes/get_label_mask_1_5.py` | Label mask for `cot` + `traj_future` |
-| `CoC-nuScenes/nuscenes_dataset.py` | NuScenesDataset，PAIDataset drop-in replacement |
-| `CoC-nuScenes/nuscenes_loader.py` | NuScenesLoader，PAI-compatible 格式输出 |
-| `CoC-nuScenes/train_hf_1_5.py` | 训练入口（Hydra + HF Trainer） |
-| `CoC-nuScenes/auto_annotate.py` | CoC 自动标注（vLLM + Qwen3-VL） |
-| `CoC-nuScenes/configs/sft_stage1_1_5.yaml` | Stage 1 SFT 配置 |
-| `CoC-nuScenes/configs/sft_base_1_5.yaml` | 基础训练配置 |
-| `CoC-nuScenes/configs/models/a1_5_base.yaml` | 模型配置（vlm_name_or_path=nvidia/Cosmos-Reason2-8B） |
-| `CoC-nuScenes/configs/vla_processor_1_5.yaml` | Processor 配置（label_components: [cot, traj_future]） |
+```
+CoC-nuScenes/
+├── data/
+│   ├── nuscenes_loader.py      # NuScenesLoader，PAI-compatible 格式输出
+│   └── nuscenes_dataset.py     # NuScenesDataset，PAIDataset drop-in replacement
+├── processor/
+│   ├── constants.py             # 相机索引 → 显示名称映射
+│   ├── conversation_1_5.py     # Conversation 模板，支持 cot
+│   ├── get_label_mask_1_5.py   # Label mask for cot + traj_future
+│   └── processor_1_5.py        # Processor，支持 cot + traj_future
+├── model/
+│   └── trainable_1_5.py        # TrainableAlpamayo1_5：Stage 1 SFT forward()
+├── training/
+│   └── train_hf_1_5.py         # 训练入口（Hydra + HF Trainer）
+├── annotation/
+│   └── auto_annotate.py        # CoC 自动标注（vLLM + Qwen3-VL）
+├── configs/
+│   ├── sft_stage1_1_5.yaml     # Stage 1 SFT 配置
+│   ├── sft_base_1_5.yaml       # 基础训练配置
+│   ├── models/a1_5_base.yaml   # 模型配置（vlm_name_or_path=nvidia/Cosmos-Reason2-8B）
+│   └── vla_processor_1_5.yaml  # Processor 配置（label_components: [cot, traj_future]）
+└── tests/
+    └── test_loader.py           # NuScenesLoader 单元测试
+```
+
+### 环境安装
+
+```bash
+cd /home/august/workspace/CoC-nuScenes
+uv sync --extra train
+```
 
 ### 训练启动命令
 
 ```bash
+cd /home/august/workspace
+
 PYTHONPATH=/home/august/workspace/alpamayo/src:/home/august/workspace/alpamayo:/home/august/workspace/alpamayo1.5/src:/home/august/workspace/CoC-nuScenes \
 HF_HUB_OFFLINE=1 \
-torchrun --nproc_per_node 4 CoC-nuScenes/train_hf_1_5.py \
-  --config-path=CoC-nuScenes/configs \
+/home/august/workspace/CoC-nuScenes/.venv/bin/torchrun --nproc_per_node 4 CoC-nuScenes/training/train_hf_1_5.py \
+  --config-path=/home/august/workspace/CoC-nuScenes/configs \
   --config-name=sft_stage1_1_5 \
   model.checkpoint_path=/home/august/workspace/Alpamayo-1.5-10B \
   data.train_dataset.nuscenes_dir=/home/august/workspace/nuScenes-mini/v1.0-mini \
@@ -187,11 +206,15 @@ torchrun --nproc_per_node 4 CoC-nuScenes/train_hf_1_5.py \
 ```
 
 **注意：**
+- 必须从 `/home/august/workspace` 根目录运行（Hydra 的 `--config-path` 用绝对路径）
+- `torchrun` 用 venv 内的绝对路径：`CoC-nuScenes/.venv/bin/torchrun`
 - PYTHONPATH 需要 `alpamayo/`（不是 `alpamayo/finetune/`），因为 `import finetune.sft.trainer` 需要 finetune 的父目录
 - DeepSpeed 配置必须用绝对路径（Hydra 会改 CWD）
-- 使用 ZeRO-3（不是 ZeRO-2），因为模型权重 22GB 在 ZeRO-2 下每个 GPU 仍放不下
+- 使用 ZeRO-3 + CPU offload（模型 22GB + 优化器状态 ~40GB，单卡 48GB 放不下）
 - `attn_implementation` 必须设为 `"sdpa"`，Flash Attention 2 会卡死
-- 当前被 **vision encoder `[0]` shape bug** 阻塞，详见 `CoC-nuScenes/ERROR.md`
+- ZeRO-3 下 `load_state_dict` 需要用 `deepspeed.zero.GatheredParameters` 包裹（`_load_vlm_from_checkpoint` 已处理）
+- `model_config` 必须转为 `SimpleNamespace` 传入 Hydra（否则递归 instantiate 会炸）
+- Qwen3VL 需要 `mm_token_type_ids`，由 `collate_fn` 中 `processor.create_mm_token_type_ids()` 生成
 
 ### 硬件
 

@@ -8,7 +8,7 @@ import torch
 
 # Add project root
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from nuscenes_loader import NuScenesLoader
+from data.nuscenes_loader import NuScenesLoader
 
 WORKSPACE = Path(__file__).resolve().parent.parent.parent
 NUSCENES_DIR = str(WORKSPACE / "nuScenes-mini")

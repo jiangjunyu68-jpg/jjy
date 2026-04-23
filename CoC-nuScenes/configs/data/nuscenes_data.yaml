@@ -3,7 +3,7 @@
 
 train_dataset:
   _recursive_: false
-  _target_: nuscenes_dataset.NuScenesDataset
+  _target_: data.nuscenes_dataset.NuScenesDataset
   nuscenes_dir: ${oc.env:HOME}/workspace/nuScenes-mini
   version: v1.0-mini
   num_history_steps: 16
@@ -19,7 +19,7 @@ train_dataset:
 
 val_dataset:
   _recursive_: false
-  _target_: nuscenes_dataset.NuScenesDataset
+  _target_: data.nuscenes_dataset.NuScenesDataset
   nuscenes_dir: ${oc.env:HOME}/workspace/nuScenes-mini
   version: v1.0-mini
   num_history_steps: 16

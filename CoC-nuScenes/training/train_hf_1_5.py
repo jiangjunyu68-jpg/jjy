@@ -32,6 +32,8 @@ Example:
 """
 
 import os
+from types import SimpleNamespace
+from typing import Any
 
 import hydra
 import hydra.utils as hyu
@@ -48,6 +50,17 @@ logger = logging.RankedLogger("train_1_5", rank_zero_only=True)
 logger.setLevel("INFO")
 
 
+def _sanitize_config_dict(obj: Any) -> Any:
+    """Recursively convert config values to plain Python types for OmegaConf compatibility."""
+    if isinstance(obj, dict):
+        return {k: _sanitize_config_dict(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_sanitize_config_dict(v) for v in obj]
+    if isinstance(obj, torch.dtype):
+        return str(obj)
+    return obj
+
+
 @hydra.main(version_base=None, config_path=None, config_name="config")
 def train(cfg: DictConfig) -> None:
     """Main training entry point for Alpamayo 1.5 Stage 1 SFT."""
@@ -58,14 +71,18 @@ def train(cfg: DictConfig) -> None:
 
     model = hyu.instantiate(cfg.model, _convert_="partial")
 
+    # Convert PretrainedConfig to SimpleNamespace — Hydra can't recursively instantiate it,
+    # and downstream code uses dot-notation (model_config.vlm_name_or_path, etc.)
+    model_cfg = SimpleNamespace(**_sanitize_config_dict(model.config.to_dict()))
+
     train_dataset = hyu.instantiate(
-        cfg.data.train_dataset, _convert_="partial", model_config=model.config
+        cfg.data.train_dataset, _convert_="partial", model_config=model_cfg
     )
     eval_dataset = hyu.instantiate(
-        cfg.data.val_dataset, _convert_="partial", model_config=model.config
+        cfg.data.val_dataset, _convert_="partial", model_config=model_cfg
     )
     collate_fn = hyu.instantiate(
-        cfg.data.collate_fn, _convert_="partial", model_config=model.config
+        cfg.data.collate_fn, _convert_="partial", model_config=model_cfg
     )
 
     callbacks = []

@@ -26,8 +26,8 @@ from alpamayo1_5.models.base_model import SPECIAL_TOKENS, TRAJ_TOKEN
 from alpamayo_r1.processor.qwen_processor import sort_images_by_camera_ids, basic_collation_fn
 from alpamayo_r1.utils.get_label_mask import get_role_eos_mask
 
-from conversation_1_5 import build_conversation_1_5
-from get_label_mask_1_5 import get_label_mask_1_5
+from .conversation_1_5 import build_conversation_1_5
+from .get_label_mask_1_5 import get_label_mask_1_5
 
 
 class Processor1_5:
@@ -190,6 +190,11 @@ class Processor1_5:
                 batch_text, return_tensors="pt", padding_side=padding_side, padding=True
             )
         )
+
+        # Generate mm_token_type_ids for Qwen3VL M-RoPE (0=text, 1=image, 2=video)
+        if hasattr(self.processor, "create_mm_token_type_ids"):
+            mm_ids = self.processor.create_mm_token_type_ids(tokenized_data["input_ids"].tolist())
+            tokenized_data["mm_token_type_ids"] = torch.tensor(mm_ids, dtype=torch.long)
         batched_data["tokenized_data"] = tokenized_data
 
         label_components = batched_data["label_components"][0]

@@ -108,7 +108,16 @@ def _load_vlm_from_checkpoint(checkpoint_path: str, model: ReasoningVLA) -> Reas
     if not vlm_state_dict:
         raise ValueError(f"No vlm.* tensors found in checkpoint: {checkpoint_dir}")
 
-    load_result = model.load_state_dict(vlm_state_dict, strict=False, assign=True)
+    # When DeepSpeed ZeRO-3 is active, model parameters are sharded as placeholders
+    # with torch.Size([0]). We need to gather them before load_state_dict can work.
+    sample_param = next(iter(model.parameters()))
+    if hasattr(sample_param, "ds_tensor"):
+        import deepspeed
+
+        with deepspeed.zero.GatheredParameters(model.parameters(), modifier_rank=0):
+            load_result = model.load_state_dict(vlm_state_dict, strict=False, assign=True)
+    else:
+        load_result = model.load_state_dict(vlm_state_dict, strict=False, assign=True)
     return model
 
 

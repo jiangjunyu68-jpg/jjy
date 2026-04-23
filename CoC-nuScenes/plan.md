@@ -131,9 +131,20 @@ rot_local = t0_rot_inv @ rot_world  # 相对旋转矩阵
 
 ```
 CoC-nuScenes/
-├── plan.md                          # 本文件
-├── nuscenes_loader.py               # 核心 loader（输出 PAI 格式）
-├── nuscenes_dataset.py              # Dataset 类（替代 PAIDataset）
+├── data/
+│   ├── nuscenes_loader.py           # 核心 loader（输出 PAI 格式）
+│   └── nuscenes_dataset.py          # Dataset 类（替代 PAIDataset）
+├── processor/
+│   ├── constants.py                 # 相机索引 → 显示名称映射
+│   ├── conversation_1_5.py          # 1.5 对话模板
+│   ├── get_label_mask_1_5.py        # 1.5 label mask 生成
+│   └── processor_1_5.py             # 1.5 Processor
+├── model/
+│   └── trainable_1_5.py             # TrainableAlpamayo1_5
+├── training/
+│   └── train_hf_1_5.py              # Hydra 训练入口
+├── annotation/
+│   └── auto_annotate.py             # CoC 自动标注
 ├── configs/
 │   └── nuscenes_sft.yaml            # SFT 配置（覆盖 data 部分）
 └── tests/
@@ -144,7 +155,7 @@ CoC-nuScenes/
 
 ## 7. 实现步骤
 
-### Step 1: `nuscenes_loader.py`
+### Step 1: `data/nuscenes_loader.py`
 
 核心函数 `load_nuscenes_sample()`，签名与 `load_physical_aiavdataset()` 对齐：
 
@@ -174,7 +185,7 @@ def load_nuscenes_sample(
 6. **读取 camera intrinsics/extrinsics**（用于后续 CoC 标注，当前不传给 processor）
 7. **组装 output dict**，shape 和 dtype 与 PAI 一致
 
-### Step 2: `nuscenes_dataset.py`
+### Step 2: `data/nuscenes_dataset.py`
 
 ```python
 class NuScenesDataset(Dataset):

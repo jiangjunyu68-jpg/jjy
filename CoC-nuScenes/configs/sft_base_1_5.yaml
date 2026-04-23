@@ -8,11 +8,11 @@ defaults:
 
 data:
   collate_fn:
-    _target_: processor_1_5.collate_fn_from_model_config
+    _target_: processor.processor_1_5.collate_fn_from_model_config
     _partial_: true
   train_dataset:
     _recursive_: false
-    _target_: nuscenes_dataset.NuScenesDataset
+    _target_: data.nuscenes_dataset.NuScenesDataset
     nuscenes_dir: ???
     version: v1.0-mini
     num_history_steps: 16
@@ -27,7 +27,7 @@ data:
       generation_mode: false
   val_dataset:
     _recursive_: false
-    _target_: nuscenes_dataset.NuScenesDataset
+    _target_: data.nuscenes_dataset.NuScenesDataset
     nuscenes_dir: ???
     version: v1.0-mini
     num_history_steps: 16
@@ -62,9 +62,7 @@ trainer:
   dataloader_num_workers: 2
   remove_unused_columns: false
   report_to: none
-  lr_scheduler_type: cosine_warmup_with_min_lr
-  lr_scheduler_kwargs:
-    min_lr: 1.0e-6
+  lr_scheduler_type: cosine
   # Enable ZeRO-2 for Stage 1 VLM fine-tuning (set to path of zero2.json to activate)
   deepspeed: null
   gradient_checkpointing: true
