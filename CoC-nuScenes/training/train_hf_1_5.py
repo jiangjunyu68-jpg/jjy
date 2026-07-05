@@ -74,6 +74,10 @@ def train(cfg: DictConfig) -> None:
     # Convert PretrainedConfig to SimpleNamespace — Hydra can't recursively instantiate it,
     # and downstream code uses dot-notation (model_config.vlm_name_or_path, etc.)
     model_cfg = SimpleNamespace(**_sanitize_config_dict(model.config.to_dict()))
+    # Merge Hydra model config fields (e.g. max_pixels) into model_cfg for processor use
+    for k, v in OmegaConf.to_container(cfg.model, resolve=True).items():
+        if k != "_target_" and not hasattr(model_cfg, k):
+            setattr(model_cfg, k, v)
 
     train_dataset = hyu.instantiate(
         cfg.data.train_dataset, _convert_="partial", model_config=model_cfg

@@ -70,7 +70,9 @@ alpasim_wizard = { workspace = true }
 
 [tool.uv]
 python-preference = "only-managed"
-exclude-newer = "3 days"
+# exclude-newer disabled: Tsinghua mirror is missing upload_time metadata,
+# causing uv to reject valid packages like diskcache==5.6.3.
+# exclude-newer = "3 days"
 override-dependencies = [
   # flash-attention is an AR1/A1.5 dependency, but it doesn't work with uv
   # because its own pyproject.toml does not declare its own dependencies
@@ -87,6 +89,9 @@ override-dependencies = [
   # vam pins torchmetrics==1.4.3, alpamayo-r1 pins torchmetrics==1.8.2.
   # Override to the newer version; vam works fine with 1.8.2.
   "torchmetrics>=1.8.2",
+  # diskcache 5.6.3 on Chinese mirrors (e.g. Tsinghua) is missing upload_time
+  # metadata, which causes uv to reject it under exclude-newer.
+  "diskcache==5.6.3",
 ]
 constraint-dependencies = [
   # setuptools 82+ removed pkg_resources, which grpcio-tools 1.62.3 still needs.

@@ -15,9 +15,16 @@
 | `docs/功能说明.md` | AlpaSim 全模块功能文档 |
 | `docs/alpasim_modules_explained_zh.md` | 架构深度分析（uv workspace、gRPC、插件） |
 | `docs/alpasim_pipeline_zh.md` | 端到端流水线 |
+| `docs/alpasim_runtime_workflow_zh.md` | Runtime 事件驱动工作流详解（含每步函数位置） |
 | `docs/alpasim_repro_tutorial_zh.md` | 本地复现教程 |
+| `docs/alpasim_frequency_alignment_zh.md` | 仿真 4 层频率对齐经验（sensorsim/driver/runtime/physics）+ 调试速查表 |
+| `docs/a1_5_nuscenes_ood_zh.md` | Alpamayo 1.5 跑 nuScenes 派生 USDZ 的 OOD 分析（7 维偏移 + hack 局限 + 指标骗人原因 + 修复方向）|
+| `docs/usdz_file_contents_zh.md` | USDZ zip 包内每个文件的逐项解读（14 个文件 + clipgt/ 地图目录 + NVIDIA 原版差异）|
 | `docs/deep-research-report.md` | CoC 实现 + PhysicalAI 数据集成研究报告 |
 | `docs/命令.md` | Alpamayo 1.5 作为 AlpaSim driver 的运行命令 |
+| `docs/alpasim_manual_drive_nuscenes_zh.md` | nuScenes USDZ + alpasim manual driver + noVNC 浏览器键盘驾驶全流程（含 13 个踩过的坑）|
+| `docs/alpasim_manual_drive_nuscenes_cookbook_zh.md` | 纯命令复现版：A–I 9 段，从 USDZ 到浏览器一把跑通 |
+| `docs/alpasim_manual_drive_physicalai_4gpu_zh.md` | PhysicalAI 原生 USDZ + 4 GPU 分卡 + noVNC 纯命令复现版（含首帧 135s 超时绕过技巧） |
 | `alpamayo/docs/FINETUNE_SFT.md` | Alpamayo SFT 训练指南 |
 | `alpamayo/finetune/rl/README.md` | Alpamayo RL 训练指南 |
 
@@ -148,3 +155,13 @@
 | `nuScenes-mini/maps/` | 地图数据 |
 | `Alpamayo-1.5-10B/` | 预训练权重（safetensors） |
 | `CoC-nuScenes/` | PAI CoC 数据集转换（工作中） |
+
+## nuScenes → USDZ 转换链路 (`CoC-nuScenes/ncore_convert/`)
+
+| 文件 | 说明 |
+|------|------|
+| `nuscenes_to_simple_folder.py` | ① nuScenes → simple-folder（含 cuboids.json + vector_map.json） |
+| `simple_folder_to_ncore_v4.py` | ② simple-folder → NCore V4 zarr.itar（含真实 CuboidsComponent） |
+| `simple_folder_to_map_data.py` | ②.5 vector_map.json → MADS parquet 目录 |
+| `bundle_map_into_usdz.py` | ③.5 把 MADS parquet 注入 USDZ（应用 world_to_nre 平移） |
+| `inject_3d_bbox_into_usdz.py` | ④ 把 cuboids.json 写入 USDZ 的 sequence_tracks（JSON + USDA） |

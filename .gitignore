@@ -12,3 +12,17 @@ CoC-nuScenes/videos/
 
 # Misc
 vla_coc/
+
+# Simulation run outputs
+rollout/
+alpasim/run_*/
+
+# Sample extraction outputs
+CoC-nuScenes/ncore_convert/out_simple/
+CoC-nuScenes/ncore_convert/out_v4/
+
+# USDZ scene files (large)
+CoC-nuScenes/ncore_convert/usdz_scenes/
+
+# Codex
+.codex

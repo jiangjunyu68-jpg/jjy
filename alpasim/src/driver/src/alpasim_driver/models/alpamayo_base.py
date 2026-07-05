@@ -37,6 +37,9 @@ CAMERA_NAME_TO_INDEX = {
     "camera_rear_tele_30fov": 4,
     "camera_rear_right_70fov": 5,
     "camera_front_tele_30fov": 6,
+    "CAM_FRONT": 1,
+    "CAM_FRONT_LEFT": 0,
+    "CAM_FRONT_RIGHT": 2,
 }
 
 
